@@ -1,0 +1,260 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>yy love fks</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      overflow: hidden;
+      background: #080510;
+      font-family: "Microsoft YaHei UI", "PingFang SC", "Noto Sans CJK SC", sans-serif;
+      color: #fff;
+    }
+
+    #stage {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      display: block;
+      background:
+        radial-gradient(circle at 25% 20%, rgba(112, 37, 78, 0.24), transparent 30%),
+        radial-gradient(circle at 78% 70%, rgba(255, 70, 149, 0.18), transparent 34%),
+        #080510;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="stage"></canvas>
+
+  <script>
+    const canvas = document.getElementById("stage");
+    const ctx = canvas.getContext("2d");
+    const hearts = [];
+    const stars = [];
+    const ringHearts = [];
+    const colors = ["#ff2f7d", "#ff4fa3", "#ff6b9d", "#ff88bb", "#ffd1e4", "#ff1744"];
+
+    let width = 0;
+    let height = 0;
+    let centerX = 0;
+    let centerY = 0;
+    let frame = 0;
+    let dpr = 1;
+
+    function clamp(value, low = 0, high = 1) {
+      return Math.max(low, Math.min(high, value));
+    }
+
+    function easeOutCubic(value) {
+      return 1 - Math.pow(1 - value, 3);
+    }
+
+    function rand(min, max) {
+      return Math.random() * (max - min) + min;
+    }
+
+    function pick(list) {
+      return list[Math.floor(Math.random() * list.length)];
+    }
+
+    function heartPoint(t, scale) {
+      const x = 16 * Math.pow(Math.sin(t), 3);
+      const y =
+        13 * Math.cos(t) -
+        5 * Math.cos(2 * t) -
+        2 * Math.cos(3 * t) -
+        Math.cos(4 * t);
+      return { x: x * scale, y: -y * scale };
+    }
+
+    function setCanvasSize() {
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      width = window.innerWidth;
+      height = window.innerHeight;
+      canvas.width = Math.floor(width * dpr);
+      canvas.height = Math.floor(height * dpr);
+      canvas.style.width = `${width}px`;
+      canvas.style.height = `${height}px`;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      centerX = width / 2;
+      centerY = height * 0.43;
+    }
+
+    function makeParticle(targetX, targetY) {
+      const side = pick(["top", "right", "bottom", "left"]);
+      let startX;
+      let startY;
+
+      if (side === "top") {
+        startX = rand(-80, width + 80);
+        startY = rand(-160, -20);
+      } else if (side === "right") {
+        startX = rand(width + 20, width + 160);
+        startY = rand(-80, height + 80);
+      } else if (side === "bottom") {
+        startX = rand(-80, width + 80);
+        startY = rand(height + 20, height + 160);
+      } else {
+        startX = rand(-160, -20);
+        startY = rand(-80, height + 80);
+      }
+
+      return {
+        startX,
+        startY,
+        targetX,
+        targetY,
+        color: pick(colors),
+        size: rand(13, 23),
+        wiggle: rand(10, 42),
+        phase: rand(0, Math.PI * 2),
+        delay: rand(0, 0.28),
+      };
+    }
+
+    function rebuildScene() {
+      setCanvasSize();
+      frame = 0;
+      hearts.length = 0;
+      stars.length = 0;
+      ringHearts.length = 0;
+
+      const scaleBase = Math.min(width, height) / 47;
+      const count = Math.min(980, Math.max(430, Math.floor(width * height / 950)));
+
+      for (let i = 0; i < 46; i += 1) {
+        stars.push({
+          x: rand(0, width),
+          y: rand(0, height),
+          r: pick([1, 1, 2]),
+          color: pick(["#33264f", "#4a2a57", "#251b3d"]),
+        });
+      }
+
+      for (let i = 0; i < count; i += 1) {
+        const t = rand(0, Math.PI * 2);
+        const p = heartPoint(t, rand(scaleBase * 0.92, scaleBase * 1.08));
+        hearts.push(makeParticle(centerX + p.x + rand(-2.2, 2.2), centerY + p.y + rand(-2.2, 2.2)));
+      }
+
+      for (let i = 0; i < 42; i += 1) {
+        ringHearts.push({
+          angle: Math.PI * 2 * i / 42,
+          phase: rand(0, Math.PI * 2),
+          color: pick(["#ff2f7d", "#ff69a6", "#ffc1dc", "#ff1744"]),
+        });
+      }
+    }
+
+    function drawText(text, x, y, size, color, blur = 0) {
+      ctx.save();
+      ctx.font = `700 ${size}px "Microsoft YaHei UI", "PingFang SC", sans-serif`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.shadowColor = color;
+      ctx.shadowBlur = blur;
+      ctx.fillStyle = color;
+      ctx.fillText(text, x, y);
+      ctx.restore();
+    }
+
+    function drawFinal(progress) {
+      const alpha = clamp((progress - 0.9) / 0.1);
+      const pulse = 1 + 0.035 * Math.sin(frame / 10);
+      const topY = height * 0.72;
+      const bottomY = height * 0.84;
+      const titleSize = Math.min(width * 0.135, 62) * pulse;
+      const messageSize = Math.min(width * 0.115, 46) * pulse;
+
+      ctx.save();
+      ctx.globalAlpha = alpha;
+
+      drawText("yy ♥ fks", centerX, topY, titleSize + 8, "#6e1238", 20);
+      drawText("yy ♥ fks", centerX, topY, titleSize + 3, "#ff3d8b", 12);
+      drawText("yy ♥ fks", centerX, topY, titleSize, "#fff2f8", 4);
+
+      drawText("毛豆爱33", centerX, bottomY, messageSize + 7, "#771842", 18);
+      drawText("毛豆爱33", centerX, bottomY, messageSize + 3, "#ff5fa2", 10);
+      drawText("毛豆爱33", centerX, bottomY, messageSize, "#fff5fb", 4);
+
+      const radiusX = Math.min(width * 0.43, 420);
+      const radiusY = Math.max(44, Math.min(height * 0.075, 62));
+      for (const heart of ringHearts) {
+        const angle = heart.angle + frame / 70;
+        const beat = 1 + 0.08 * Math.sin(frame / 8 + heart.phase);
+        const x = centerX + Math.cos(angle) * radiusX;
+        const y = bottomY + Math.sin(angle) * radiusY;
+        ctx.font = `700 ${Math.max(16, messageSize * 0.48 * beat)}px "Segoe UI Symbol", sans-serif`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillStyle = heart.color;
+        ctx.shadowColor = heart.color;
+        ctx.shadowBlur = 10;
+        ctx.fillText("♥", x, y);
+      }
+
+      ctx.restore();
+    }
+
+    function draw() {
+      frame += 1;
+      const progress = clamp(frame / 190);
+      const easedBackground = ctx.createLinearGradient(0, 0, width, height);
+      easedBackground.addColorStop(0, "#080510");
+      easedBackground.addColorStop(1, "#140716");
+      ctx.fillStyle = easedBackground;
+      ctx.fillRect(0, 0, width, height);
+
+      for (const star of stars) {
+        ctx.fillStyle = star.color;
+        ctx.beginPath();
+        ctx.arc(star.x, star.y, star.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      for (const heart of hearts) {
+        const p = clamp((progress - heart.delay) / (1 - heart.delay));
+        const e = easeOutCubic(p);
+        let x = heart.startX + (heart.targetX - heart.startX) * e;
+        let y = heart.startY + (heart.targetY - heart.startY) * e;
+        x += Math.sin(p * Math.PI * 4 + heart.phase) * heart.wiggle * (1 - e);
+        y += Math.cos(p * Math.PI * 4 + heart.phase) * heart.wiggle * (1 - e);
+
+        ctx.font = `700 ${heart.size}px "Segoe UI Symbol", sans-serif`;
+        ctx.fillStyle = heart.color;
+        ctx.shadowColor = heart.color;
+        ctx.shadowBlur = p > 0.95 ? 4 : 0;
+        ctx.fillText("♥", x, y);
+      }
+      ctx.shadowBlur = 0;
+
+      if (progress >= 0.9) {
+        drawFinal(progress);
+      }
+
+      requestAnimationFrame(draw);
+    }
+
+    let resizeTimer = null;
+    window.addEventListener("resize", () => {
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(rebuildScene, 180);
+    });
+
+    rebuildScene();
+    draw();
+  </script>
+</body>
+</html>
